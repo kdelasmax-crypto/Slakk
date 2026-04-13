@@ -1,0 +1,139 @@
+name: 💻 PC Virtual Top - AnyDesk + Apps 2026
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pc-virtual:
+    runs-on: windows-latest
+    timeout-minutes: 9999
+
+    steps:
+
+      # ──────────────────────────────────────────
+      # 1. AUDIO / VOZ
+      # ──────────────────────────────────────────
+      - name: 🔊 Ativar som e voz
+        run: |
+          Set-Service -Name "Audiosrv" -StartupType Automatic
+          Start-Service -Name "Audiosrv" -ErrorAction SilentlyContinue
+          Set-Service -Name "AudioEndpointBuilder" -StartupType Automatic
+          Start-Service -Name "AudioEndpointBuilder" -ErrorAction SilentlyContinue
+          Write-Host "[OK] Audio ativado"
+
+      # ──────────────────────────────────────────
+      # 2. ANYDESK - instala, seta senha, pega ID
+      # ──────────────────────────────────────────
+      - name: 🖥️ Instalar AnyDesk
+        run: |
+          $url = "https://download.anydesk.com/AnyDesk.exe"
+          $out = "$env:TEMP\AnyDesk.exe"
+          Write-Host "Baixando AnyDesk..."
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+          Write-Host "Instalando AnyDesk silenciosamente..."
+          Start-Process $out -ArgumentList '--install "C:\Program Files (x86)\AnyDesk" --start-with-win --silent' -Wait
+          Start-Sleep -Seconds 10
+          Write-Host "[OK] AnyDesk instalado"
+
+      - name: 🔐 Definir senha do AnyDesk
+        run: |
+          $anydesk = "C:\Program Files (x86)\AnyDesk\AnyDesk.exe"
+          cmd /c "echo minhasenha123 | `"$anydesk`" --set-password"
+          Start-Sleep -Seconds 5
+          Write-Host "[OK] Senha definida: minhasenha123"
+
+      - name: 🆔 Pegar ID do AnyDesk
+        run: |
+          $anydesk = "C:\Program Files (x86)\AnyDesk\AnyDesk.exe"
+          # Garante que o processo está rodando
+          Start-Process $anydesk -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 8
+          # Pega o ID
+          Start-Process $anydesk -ArgumentList "--get-id" `
+            -RedirectStandardOutput "$env:TEMP\anydesk_id.txt" `
+            -NoNewWindow -Wait
+          $id = Get-Content "$env:TEMP\anydesk_id.txt" -ErrorAction SilentlyContinue
+          if (-not $id) {
+            # Fallback: lê do arquivo de config
+            $conf = Get-Content "C:\ProgramData\AnyDesk\system.conf" -ErrorAction SilentlyContinue
+            $id = ($conf | Select-String "ad.anynet.id").ToString().Split("=")[1].Trim()
+          }
+          Write-Host ""
+          Write-Host "================================================"
+          Write-Host "   SEU ID DO ANYDESK: $id"
+          Write-Host "   SENHA: minhasenha123"
+          Write-Host "   Abre o AnyDesk no celular, digita esse ID"
+          Write-Host "   e coloca a senha acima!"
+          Write-Host "================================================"
+          Write-Host ""
+
+      # ──────────────────────────────────────────
+      # 3. APPS - instala tudo via Chocolatey
+      #    Chocolatey ja vem no windows-latest!
+      # ──────────────────────────────────────────
+      - name: 🌐 Instalar Google Chrome
+        run: choco install googlechrome -y --no-progress
+        continue-on-error: true
+
+      - name: 💬 Instalar Discord
+        run: choco install discord -y --no-progress
+        continue-on-error: true
+
+      - name: 📁 Instalar 7-Zip
+        run: choco install 7zip -y --no-progress
+        continue-on-error: true
+
+      - name: 🎬 Instalar VLC
+        run: choco install vlc -y --no-progress
+        continue-on-error: true
+
+      - name: 📝 Instalar Notepad++
+        run: choco install notepadplusplus -y --no-progress
+        continue-on-error: true
+
+      - name: 💻 Instalar VSCode
+        run: choco install vscode -y --no-progress
+        continue-on-error: true
+
+      - name: 🐍 Instalar Python
+        run: choco install python -y --no-progress
+        continue-on-error: true
+
+      - name: 🔧 Instalar Git
+        run: choco install git -y --no-progress
+        continue-on-error: true
+
+      # ──────────────────────────────────────────
+      # 4. CONFIRMA QUE ANYDESK ESTÁ RODANDO
+      # ──────────────────────────────────────────
+      - name: ✅ Confirmar AnyDesk ativo
+        run: |
+          $anydesk = "C:\Program Files (x86)\AnyDesk\AnyDesk.exe"
+          $proc = Get-Process -Name "AnyDesk" -ErrorAction SilentlyContinue
+          if (-not $proc) {
+            Write-Host "Reiniciando AnyDesk..."
+            Start-Process $anydesk
+            Start-Sleep -Seconds 8
+          }
+          Write-Host "[OK] AnyDesk esta rodando - conecte pelo celular!"
+
+      # ──────────────────────────────────────────
+      # 5. MANTÉM O PC LIGADO
+      # ──────────────────────────────────────────
+      - name: ⏳ PC Virtual ligado — conecte pelo AnyDesk!
+        run: |
+          Write-Host ""
+          Write-Host "================================================"
+          Write-Host "  PC VIRTUAL RODANDO!"
+          Write-Host "  Abra o AnyDesk no celular e use o ID acima."
+          Write-Host "  Senha: minhasenha123"
+          Write-Host "  Apps instalados: Chrome, Discord, VLC,"
+          Write-Host "  7-Zip, Notepad++, VSCode, Python, Git"
+          Write-Host "================================================"
+          Write-Host ""
+          while ($true) {
+            $t = Get-Date -Format "HH:mm:ss"
+            Write-Host "[$t] PC ativo - duracao maxima ~6h"
+            Start-Sleep -Seconds 60
+          }
+          
